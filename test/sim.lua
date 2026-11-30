@@ -27,6 +27,11 @@ local defs = {
   sword3 = {kind=K.weapon, stats={{key="min_dc",value=2},{key="max_dc",value=5}}, required_level=1},
   big    = {kind=K.weapon, stats={{key="min_dc",value=50},{key="max_dc",value=90}}, required_level=60},
   ring1  = {kind=K.ring, stats={{key="accuracy",value=1}}, required_level=1},
+  dcreq  = {kind=K.weapon, stats={{key="min_dc",value=40},{key="max_dc",value=80}}, required_level=1, requirement=4, requirement_amount=99},
+  next1  = {kind=K.weapon, stats={{key="min_dc",value=15},{key="max_dc",value=45}}, required_level=31},
+  next2  = {kind=K.weapon, stats={{key="min_dc",value=15},{key="max_dc",value=45}}, required_level=32},
+  nextbad= {kind=K.weapon, stats={{key="min_dc",value=1},{key="max_dc",value=3}}, required_level=31},
+  wizonly= {kind=K.weapon, stats={{key="min_dc",value=30},{key="max_dc",value=60}}, required_level=1, required_class=2},
   ring2  = {kind=K.ring, stats={{key="accuracy",value=3}}, required_level=1},
 }
 local rows = {
@@ -36,6 +41,11 @@ local rows = {
   {id=4, item="big", name="Huge Blade", equipped=0, kind=K.weapon},
   {id=5, item="ring1", name="Ring A", equipped=4, kind=K.ring},
   {id=6, item="ring2", name="Ring B", equipped=0, kind=K.ring},
+  {id=7, item="dcreq", name="Heavy Axe", equipped=0, kind=K.weapon},
+  {id=8, item="next1", name="Lv31 Blade", equipped=0, kind=K.weapon},
+  {id=9, item="next2", name="Lv32 Blade", equipped=0, kind=K.weapon},
+  {id=10, item="nextbad", name="Lv31 Twig", equipped=0, kind=K.weapon},
+  {id=11, item="wizonly", name="Wiz Staff", equipped=0, kind=K.weapon},
 }
 local decorators, besides, cmds = {}, {}, {}
 tlom = {stats=function() return {class=0, min_damage=20, max_damage=50, min_armour=10, max_armour=20,
@@ -48,10 +58,12 @@ tlom = {stats=function() return {class=0, min_damage=20, max_damage=50, min_armo
           {id=901, kind=4, x=10, y=20, owner=0, name="New Sword"},
           {id=902, kind=4, x=11, y=20, owner=0, name="Stick"},
           {id=903, kind=4, x=12, y=20, owner=77, name="Someone's"},
+          {id=904, kind=4, x=13, y=20, owner=1, name="Lv31 Blade"},
           {id=50, kind=2, x=5, y=5}} end,
         ground_item=function(id)
           if id == 901 then return {id=9001, item="sword2", name="New Sword", kind=K.weapon} end
           if id == 902 then return {id=9002, item="sword3", name="Stick", kind=K.weapon} end
+          if id == 904 then return {id=9004, item="next1", name="Lv31 Blade", kind=K.weapon} end
           if id == 903 then return {id=9003, item="sword2", name="Someone's", kind=K.weapon} end
         end,
         world_cells=function() return {x=0, y=0, width=48, height=32} end, creature=function() return nil end,
@@ -60,7 +72,7 @@ tooltip = {item_stats=function(item, info) info = info or defs[item.item]; local
              for _, s in ipairs(info.stats) do v[s.key] = s.value end; return v end,
            beside=function(fn) besides[#besides+1] = fn end, change_lines=function() return {} end}
 items = {goes_in=function(kind, s) return (kind==K.weapon and s==1) or (kind==K.ring and (s==4 or s==5)) end,
-         can_use=function(info) return info.required_level <= 30 end,
+         can_use=function(info) return true end,
          decorate=function(_, fn) decorators[#decorators+1] = fn end}
 saved = {open=function() return {get=function(_,_,d) return d end, set=function() end} end}
 commands = {register=function(name, fn) cmds[name] = fn end}
@@ -69,10 +81,10 @@ window = {scene="game"}; panels, overlays = {}, {}
 theme = {measure=function(s) return #s * 6 end, lime="LIME", red="RED", text="TEXT", grey="GREY", primary="PRIMARY", line=function() return 12 end}
 ui = {readable=function(s) return s end}
 L = function(s, t) return (s:gsub("{(%w+)}", function(k) return tostring((t or {})[k]) end)) end
-local marked = {}
+local marked, colours, celltext = {}, {}, {}
 local ground_rects, texts = {}, {}
-art = {rect=function(x, y, w, h, c) marked[x] = true; if w == 48 and h == 32 then ground_rects[#ground_rects+1] = x .. "," .. y end end,
-       on_ground=function(f) f() end, text=function(x, y, s) texts[#texts+1] = s end}
+art = {rect=function(x, y, w, h, c) marked[x] = true; colours[x] = c; if w == 48 and h == 32 then ground_rects[#ground_rects+1] = x .. "," .. y end end,
+       on_ground=function(f) f() end, text=function(x, y, s, c) texts[#texts+1] = s; celltext[x] = s end}
 player_id = 1
 assert(loadfile(dir .. "/main.lua"))("gear_check", SHARED)
 panels[1]()
@@ -84,12 +96,15 @@ for _, r in ipairs(rows) do
 end
 for i, r in ipairs(rows) do decorators[1]({item=r, x=i*100, y=0, width=36, height=36, window="inventory"}) end
 local m = {}
-for i, r in ipairs(rows) do if marked[i*100] then m[#m+1] = r.name end end
+for i, r in ipairs(rows) do if marked[i*100] then m[#m+1] = r.name .. (colours[i*100][1] == 1 and "(amber)" or "(green)") end end
 print("marked:", table.concat(m, ", "))
+local f = {}
+for i, r in ipairs(rows) do if celltext[i*100+2] then f[#f+1] = r.name .. " " .. celltext[i*100+2] end end
+print("cell figures:", table.concat(f, ", "))
 cmds.gear("")
 
 -- floor: one frame scans and draws
 texts = {}; ground_rects = {}
 panels[1]()
-print("floor cells filled:", table.concat(ground_rects, " "), "(expect 480,640 only)")
+print("floor cells filled:", table.concat(ground_rects, " "), "(expect 480,640 and 624,640)")
 print("floor labels:", table.concat(texts, " | "))

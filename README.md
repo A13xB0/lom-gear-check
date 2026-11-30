@@ -6,6 +6,19 @@ attack and defence parts and the plain stat differences. Upgrades in the bag, st
 other item window get a **green frame and arrow**. `/gear` lists the upgrades in your bag and in
 any storage you've opened this session, best first. `/gear marks` turns the marks off and on.
 
+**Every piece of gear** in the bag or storage carries a small figure in its corner: green
+`+12%` for better, red `-8%` for worse, amber for an upgrade a level or two away, so you can
+compare at a glance (`/gear numbers` hides them). Hovering anything you can't wear yet still
+shows what it *would* do, greyed, under the reason ("Needs level 60").
+
+**Coming levels**: gear that needs up to N more levels than you have (default 1, the next level;
+a slider on the addon's page, 0 turns it off) and would be an upgrade then is marked **amber**
+in the bag, storage and on the floor, and listed after the wear-now upgrades in `/gear`.
+
+Gear you can't wear is never suggested: wrong class, above your level (beyond the amber reach),
+or short of a stat it requires (the tooltip's "Requires 20 Destruction", checked against your
+totals now).
+
 **On the floor**, an upgrade's cell is filled green with "Upgrade +6%" over it, and a line in
 chat says so once when it drops. It judges the pile as picking it up would give it (its own
 rolls, via `tlom.ground_item`), so it's the same verdict the bag would show. Loot owned by
