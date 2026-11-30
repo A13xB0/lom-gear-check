@@ -535,3 +535,17 @@ addons.register({
     end
   end,
 })
+
+-- --- for other addons -----------------------------------------------------
+--
+-- addons.use("gear_check") hands this out (Junk Value uses it):
+--   judge(row)  the same verdict the tooltip shows, or nil while unknown:
+--               {state = "better" | "soon" | "worse" | "same" | "cannot" | "none",
+--                total, attack, defence, worn, level, reason}
+--   ready()     whether the character is known yet (false on the login screen)
+if addons.api then
+  addons.api(ADDON, {
+    judge = function(row) return judge(row) end,
+    ready = function() return ctx ~= nil end,
+  })
+end
