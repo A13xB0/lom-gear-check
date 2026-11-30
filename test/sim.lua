@@ -108,3 +108,9 @@ texts = {}; ground_rects = {}
 panels[1]()
 print("floor cells filled:", table.concat(ground_rects, " "), "(expect 480,640 and 624,640)")
 print("floor labels:", table.concat(texts, " | "))
+
+-- A shop shelf item: no instance id.
+local box = besides[1]({item = {item = "sword2", name = "Shop Sword", kind = K.weapon}})
+print("shop item (no id):", box and box[1][1][1] or "(no box)")
+decorators[1]({item = {item = "sword3", name = "Shop Stick", kind = K.weapon}, x = 5000, y = 0, width = 36, height = 36, window = "npc"})
+print("shop cell decorated without error")

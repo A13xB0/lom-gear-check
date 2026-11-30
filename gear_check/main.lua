@@ -168,11 +168,23 @@ end
 
 -- {state = "better" | "worse" | "same" | "cannot" | "none", total, attack,
 --  defence, slot, worn = row or nil, reason}
-local function judge(item)
+-- New verdicts worked out per frame, at most: a storage window of 200 cold
+-- cells must not take one frame past the interface's time limit. A cell
+-- over the budget is simply judged on a later frame.
+local kJudgePerFrame = 25
+local budget = kJudgePerFrame
+
+local function judge(item, unbudgeted)
   if ctx == nil or item == nil or item.item == nil then return nil end
   if item.equipped ~= nil and item.equipped ~= slot.none then return nil end
-  local hit = cache[item.id]
+  -- A shop shelf or a guide page draws items nobody owns: no instance id.
+  local key = item.id or ("kind:" .. tostring(item.item))
+  local hit = cache[key]
   if hit then return hit end
+  if not unbudgeted then
+    if budget <= 0 then return nil end
+    budget = budget - 1
+  end
 
   local info = info_of(item)
   if info == nil then return nil end           -- still on its way: ask next frame
@@ -213,7 +225,7 @@ local function judge(item)
     local h = best_swap(item, info, fits)
     v.total, v.attack, v.defence, v.worn = h.total, h.attack, h.defence, h.worn
   end
-  cache[item.id] = v
+  cache[key] = v
   return v
 end
 
@@ -236,7 +248,7 @@ end
 if tooltip and tooltip.beside then
   tooltip.beside(function(lines)
     local item = lines and lines.item
-    local v = judge(item)
+    local v = judge(item, true)
     if v == nil or v.state == "none" then return nil end
     local class = L(kClassNames[ctx.class] or "your class")
     local box = {}
@@ -406,6 +418,7 @@ end
 -- --- the frame ------------------------------------------------------------
 
 panels[#panels + 1] = function()
+  budget = kJudgePerFrame
   if window.scene ~= "game" then ctx = nil; return end
   ctx = build_ctx()
   if ctx and ctx.sig ~= last_sig then
@@ -427,7 +440,7 @@ local function list_upgrades()
   if ctx == nil then return end
   local found = {}
   local function consider(row, where)
-    local v = judge(row)
+    local v = judge(row, true)
     if v and (v.state == "better" or v.state == "soon") then
       found[#found + 1] = {row = row, v = v, where = where}
     end
