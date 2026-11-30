@@ -22,6 +22,7 @@ local settings = db and db:get("settings", {}) or {}
 if type(settings) ~= "table" then settings = {} end
 if type(settings.marks) ~= "boolean" then settings.marks = true end
 if type(settings.agility) ~= "number" then settings.agility = 20 end
+if type(settings.ground) ~= "boolean" then settings.ground = true end
 local function save() if db then db:set("settings", settings) end end
 
 -- Only these slots are fighting gear. Farming, fishing and mining slots
@@ -243,6 +244,70 @@ if items.decorate then
   end)
 end
 
+
+-- --- 4. upgrades lying on the floor --------------------------------------
+--
+-- tlom.ground_item gives a pile as picking it up would: what it rolled, as a
+-- bag row, so it is judged exactly like a bag item. It is nil until the
+-- client has asked the server, so a new drop is marked a moment after it
+-- lands. Other people's loot (an owner who is not you) is left alone.
+
+local kScanMs = 300
+local next_scan = 0
+local floor_marks = {}       -- {cx, cy, total, name}
+local announced = {}         -- ground object id -> true, once told
+
+local function scan_floor()
+  floor_marks = {}
+  if ctx == nil or not settings.ground then return end
+  local me = tlom.player()
+  local my_id = me and me.id
+  for _, thing in ipairs(tlom.nearby() or {}) do
+    if thing.kind == 4 and tlom.ground_item then
+      local owner = thing.owner
+      local mine = owner == nil or owner == 0 or owner == my_id
+      local row = mine and tlom.ground_item(thing.id) or nil
+      if row and not row.missing then
+        local v = judge(row)
+        if v and v.state == "better" then
+          local name = ui.readable(row.name or row.item or thing.name or "?")
+          floor_marks[#floor_marks + 1] = {cx = thing.x, cy = thing.y, total = v.total, name = name}
+          if not announced[thing.id] then
+            announced[thing.id] = true
+            tlom.notice(L("Gear Check: {name} on the floor is an upgrade ({p}).",
+                          {name = name, p = pct(v.total)}))
+          end
+        end
+      end
+    end
+  end
+end
+
+local kFloorFill = {0.35, 0.95, 0.35, 0.28}
+
+local function draw_floor()
+  if #floor_marks == 0 then return end
+  local cells = tlom.world_cells()
+  if cells == nil or (cells.width or 0) <= 0 then return end
+  local w, h = cells.width, cells.height
+  art.on_ground(function()
+    for _, m in ipairs(floor_marks) do
+      local x, y = cells.x + m.cx * w, cells.y + m.cy * h
+      art.rect(x, y, w, h, kFloorFill)
+      art.rect(x, y, w, 1, kGreen)
+      art.rect(x, y + h - 1, w, 1, kGreen)
+      art.rect(x, y, 1, h, kGreen)
+      art.rect(x + w - 1, y, 1, h, kGreen)
+    end
+  end)
+  for _, m in ipairs(floor_marks) do
+    local words = L("Upgrade {p}", {p = pct(m.total)})
+    local x = cells.x + m.cx * w + math.floor((w - theme.measure(words)) / 2)
+    local y = cells.y + m.cy * h - theme.line() - 2
+    art.text(x, y, words, theme.lime)
+  end
+end
+
 -- --- the frame ------------------------------------------------------------
 
 panels[#panels + 1] = function()
@@ -251,7 +316,14 @@ panels[#panels + 1] = function()
   if ctx and ctx.sig ~= last_sig then
     cache = {}
     last_sig = ctx.sig
+    next_scan = 0
   end
+  local now = tlom.now()
+  if now >= next_scan then
+    next_scan = now + kScanMs
+    scan_floor()
+  end
+  if settings.ground then draw_floor() end
 end
 
 -- --- 3. /gear -------------------------------------------------------------
@@ -283,6 +355,12 @@ end
 
 commands.register("gear", function(rest)
   local word = (rest or ""):match("^%s*(%S*)") or ""
+  if word == "ground" then
+    settings.ground = not settings.ground
+    save()
+    tlom.notice(settings.ground and L("Gear Check floor marks on.") or L("Gear Check floor marks off."))
+    return
+  end
   if word == "marks" then
     settings.marks = not settings.marks
     save()
@@ -290,7 +368,7 @@ commands.register("gear", function(rest)
     return
   end
   list_upgrades()
-end, {use = "/gear [marks]", about = L("List gear you carry or store that beats what you wear.")})
+end, {use = "/gear [marks|ground]", about = L("List gear you carry or store that beats what you wear.")})
 
 -- --- settings page --------------------------------------------------------
 
@@ -305,9 +383,14 @@ addons.register({
       settings.marks = not settings.marks
       save()
     end
-    art.text(x, y + line * 2, L("Monster agility to plan for when nothing is targeted: {n}",
+    if ui.checkbox({x = x, y = y + line * 1.5, checked = settings.ground,
+                    text = L("Mark upgrades lying on the floor"), owner = w.id}) then
+      settings.ground = not settings.ground
+      save()
+    end
+    art.text(x, y + line * 3.5, L("Monster agility to plan for when nothing is targeted: {n}",
              {n = settings.agility}), theme.text)
-    local a = ui.slider({id = "gear_check.agility", x = x, y = y + line * 3 + 6,
+    local a = ui.slider({id = "gear_check.agility", x = x, y = y + line * 4.5 + 6,
                          width = math.min(220, width), value = settings.agility,
                          min = 1, max = 80, owner = w.id})
     if a ~= settings.agility then
@@ -315,11 +398,11 @@ addons.register({
       save()
       cache = {}
     end
-    art.text(x, y + line * 5,
+    art.text(x, y + line * 6.5,
              L("Target a monster and the numbers are worked out against it instead."), theme.grey)
-    art.text(x, y + line * 6,
+    art.text(x, y + line * 7.5,
              L("Set bonuses, elements and weight limits are not counted."), theme.grey)
-    if ui.button({x = x, y = y + line * 8, width = 140, height = 18,
+    if ui.button({x = x, y = y + line * 9.5, width = 140, height = 18,
                   text = L("List upgrades (/gear)"), owner = w.id}) then
       list_upgrades()
     end

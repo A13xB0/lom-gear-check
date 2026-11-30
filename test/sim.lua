@@ -41,9 +41,20 @@ local decorators, besides, cmds = {}, {}, {}
 tlom = {stats=function() return {class=0, min_damage=20, max_damage=50, min_armour=10, max_armour=20,
           min_mr=5, max_mr=10, accuracy=15, agility=20, luck=1, attack_speed=1, critical_chance=3,
           critical_damage=0, max_health=600} end,
-        player=function() return {level=30, max_health=600} end,
+        player=function() return {id=1, level=30, max_health=600} end,
         items=function() return rows end, item_info=function(id) return defs[id] end,
-        target=function() return nil end, creature=function() return nil end,
+        target=function() return nil end, now=function() return 1000 end,
+        nearby=function() return {
+          {id=901, kind=4, x=10, y=20, owner=0, name="New Sword"},
+          {id=902, kind=4, x=11, y=20, owner=0, name="Stick"},
+          {id=903, kind=4, x=12, y=20, owner=77, name="Someone's"},
+          {id=50, kind=2, x=5, y=5}} end,
+        ground_item=function(id)
+          if id == 901 then return {id=9001, item="sword2", name="New Sword", kind=K.weapon} end
+          if id == 902 then return {id=9002, item="sword3", name="Stick", kind=K.weapon} end
+          if id == 903 then return {id=9003, item="sword2", name="Someone's", kind=K.weapon} end
+        end,
+        world_cells=function() return {x=0, y=0, width=48, height=32} end, creature=function() return nil end,
         notice=function(t) print("NOTICE", t) end, log=print}
 tooltip = {item_stats=function(item, info) info = info or defs[item.item]; local v = {}
              for _, s in ipairs(info.stats) do v[s.key] = s.value end; return v end,
@@ -55,11 +66,14 @@ saved = {open=function() return {get=function(_,_,d) return d end, set=function(
 commands = {register=function(name, fn) cmds[name] = fn end}
 addons = {register=function() end}
 window = {scene="game"}; panels, overlays = {}, {}
-theme = {lime="LIME", red="RED", text="TEXT", grey="GREY", primary="PRIMARY", line=function() return 12 end}
+theme = {measure=function(s) return #s * 6 end, lime="LIME", red="RED", text="TEXT", grey="GREY", primary="PRIMARY", line=function() return 12 end}
 ui = {readable=function(s) return s end}
 L = function(s, t) return (s:gsub("{(%w+)}", function(k) return tostring((t or {})[k]) end)) end
 local marked = {}
-art = {rect=function(x) marked[x] = true end}
+local ground_rects, texts = {}, {}
+art = {rect=function(x, y, w, h, c) marked[x] = true; if w == 48 and h == 32 then ground_rects[#ground_rects+1] = x .. "," .. y end end,
+       on_ground=function(f) f() end, text=function(x, y, s) texts[#texts+1] = s end}
+player_id = 1
 assert(loadfile(dir .. "/main.lua"))("gear_check", SHARED)
 panels[1]()
 for _, r in ipairs(rows) do
@@ -73,3 +87,9 @@ local m = {}
 for i, r in ipairs(rows) do if marked[i*100] then m[#m+1] = r.name end end
 print("marked:", table.concat(m, ", "))
 cmds.gear("")
+
+-- floor: one frame scans and draws
+texts = {}; ground_rects = {}
+panels[1]()
+print("floor cells filled:", table.concat(ground_rects, " "), "(expect 480,640 only)")
+print("floor labels:", table.concat(texts, " | "))
