@@ -1,0 +1,40 @@
+# Gear Check for Legendary Mir
+
+Hover any piece of gear: a box beside its tooltip says whether it is **better, worse or about
+the same** as what you wear in that slot, **for your class**, as an overall change with the
+attack and defence parts and the plain stat differences. Upgrades in the bag, storage or any
+other item window get a **green frame and arrow**. `/gear` lists the upgrades in your bag and in
+any storage you've opened this session, best first. `/gear marks` turns the marks off and on.
+
+## How it judges
+
+It simulates the swap against your real totals (`tlom.stats()`) and scores the result with the
+rules in the game's guide (legendarymir.uk/guide/combat.html, character.html):
+
+| | Attack is worked out from |
+|---|---|
+| Warrior, Assassin | DC (less the foe's AC) × hit chance (accuracy + 1 against the foe's agility) × swing speed (1.4 s less 47 ms per attack speed, floor 0.8 s) × criticals |
+| Wizard | MC (less the foe's MR) × criticals. No accuracy, no swing speed: spells don't use them |
+| Taoist | 80 % SC as a spell, 20 % DC as blows |
+
+Luck lifts each roll towards the top of the range. Defence is AC + MR + ½ agility + HP/10
+(+ MP/20 for casters). The overall figure weights attack and defence by class: warrior 60/40,
+wizard 80/20, taoist 65/35, assassin 75/25. Rings and bracelets are compared with whichever
+of your two they'd best replace; an empty slot counts as wearing nothing.
+
+The foe is the monster you have targeted (its AC, MR and agility), or the last one you did,
+or a plain one with the agility set on the addon's page (default 20).
+
+## Judgement calls (the guide doesn't say)
+
+- How far luck pulls: taken as luck 10 always rolls the top.
+- An item's Critical Damage: taken as tenths of a percent, as a hermit point is.
+- The attack/defence balance per class and the defence weights above.
+- Not counted: set bonuses, elemental attack and resistance, weight limits, durability left.
+
+## Install
+
+```sh
+./install.sh   # copies gear_check/ into the game's addons folder, then /reload in the game
+lua5.4 test/sim.lua gear_check   # the model and the tooltip/mark logic against stand-ins
+```
